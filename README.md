@@ -2,7 +2,7 @@
 
 A free browser game of quick comparisons. Grow your log by eating smaller ones and dodging larger ones.
 
-Play using the up/down arrow keys or tap above or below your log.
+Play using the up/down buttons, arrow keys, or tap above or below your log.
 
 ## Run locally
 

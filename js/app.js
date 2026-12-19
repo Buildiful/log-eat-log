@@ -16,6 +16,7 @@
   const $=id=>document.getElementById(id);
   const logs=$('logs'), effects=$('effects'), overlay=$('overlay'), play=$('play'),
     pause=$('pause'), sound=$('sound'), theme=$('theme'), lives=$('lives'),
+    moveUp=$('move-up'), moveDown=$('move-down'),
     result=$('result'), dialogTitle=$('dialog-title'), description=$('dialog-description'),
     instructions=$('instructions'), announce=$('announcement');
   const svg=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -77,12 +78,17 @@
     soundEnabled=!soundEnabled;save('sound',soundEnabled?'on':'off');refreshToggles();
     if(soundEnabled){unlockAudio();sfx('move');}
   });
-  const ctx=document.createElement('canvas').getContext('2d');
-  const family=getComputedStyle(root).fontFamily;
+  // Use the browser's actual rendered typography, including tabular digits and
+  // any platform font differences. Canvas metrics alone can disagree with mobile layout.
+  const probe=document.createElement('span');
+  probe.className='log-measure';
+  probe.setAttribute('aria-hidden','true');
+  document.body.append(probe);
   function measure(text,size){
-    if(!ctx)return text.length*size*.65;
-    ctx.font='800 '+size+'px '+family;
-    return ctx.measureText(text).width;
+    probe.style.fontSize=size+'px';
+    probe.textContent=text;
+    const width=probe.getBoundingClientRect().width;
+    return width || text.length*size*.72;
   }
   let state='idle', game, frame=0,last=0, playerElement, nodes=new Map(), previousLives=MAX_LIVES;
   let best=0n;
@@ -103,16 +109,32 @@
   function logElement(player){
     const el=document.createElement('div');
     el.className='log'+(player?' player':'');
-    el.append(document.createElement('span'));logs.append(el);
+    const number=document.createElement('span');number.className='log-number';
+    el.append(number);logs.append(el);
     return el;
   }
   function setLog(el,log){
     const rowHeight=board.clientHeight/ROWS, height=Math.floor(rowHeight-10);
-    el.style.width=log.width+'px';
     el.style.height=height+'px';
     el.style.transform='translate3d('+log.x+'px,'+(log.row*rowHeight+5)+'px,0)';
-    el.style.fontSize=log.size+'px';
-    if(el.firstChild.textContent!==log.label)el.firstChild.textContent=log.label;
+    const layoutKey=log.width+'|'+log.size+'|'+log.label;
+    if(el.lastLayout!==layoutKey){
+      el.lastLayout=layoutKey;
+      el.style.width=log.width+'px';
+      const number=el.firstChild;
+      number.textContent=log.label;
+      number.style.fontSize=log.size+'px';
+      // Final DOM check: if mobile layout differs from our typography probe,
+      // fit the visible label to the actual shell, not just a predicted width.
+      const available=Math.max(1,el.clientWidth-14);
+      let fontSize=log.size;
+      let actual=number.getBoundingClientRect().width;
+      while(actual>available && fontSize>1){
+        fontSize=Math.max(1,Math.min(fontSize-1,Math.floor(fontSize*available/actual)));
+        number.style.fontSize=fontSize+'px';
+        actual=number.getBoundingClientRect().width;
+      }
+    }
     if(el.lastLogValue!==log.value){el.lastLogValue=log.value;el.title=group(log.value);}
   }
   function render(){
@@ -162,6 +184,7 @@
   }
   function setPauseButton(){
     pause.disabled=state==='idle'||state==='over';
+    moveUp.disabled=moveDown.disabled=state!=='playing';
     iconButton(pause,state==='paused'?'play':'pause',state==='paused'?'Resume game':'Pause game');
   }
   function closeOverlay(){
@@ -224,6 +247,8 @@
   }
   play.addEventListener('click',()=>state==='paused'?togglePause():start());
   pause.addEventListener('click',togglePause);
+  moveUp.addEventListener('click',()=>move(-1));
+  moveDown.addEventListener('click',()=>move(1));
   board.addEventListener('pointerdown',e=>{
     if(state!=='playing'||!e.isPrimary||e.button!==0)return;
     e.preventDefault();

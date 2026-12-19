@@ -17,26 +17,33 @@
     return head[0] + (digits>1 ? '.'+head.slice(1) : '') + '…e' + (s.length-1);
   }
   function fitValue(value, maxWidth, minWidth, baseFont, minFont, measure) {
-    const full = group(value), pad = 24;
+    // Reserve space for both borders and comfortable breathing room.
+    const full = group(value), pad = 28;
     const available = Math.max(1,maxWidth-pad);
-    let size = baseFont, label = full;
-    if (measure(label,size) > available) {
-      size = Math.max(minFont, Math.floor(baseFont*available/measure(label,baseFont)));
-    }
-    let abbreviated = false;
-    if (measure(label,size) > available) {
-      abbreviated = true;
-      // Keep as many significant digits as can be read at the minimum font size.
-      size = minFont;
-      const n = value.toString().length;
-      for (let digits=Math.min(n-1,18);digits>=1;digits--) {
-        label = scientific(value,digits);
-        if (measure(label,size) <= available) break;
+    const fits = (label,size) => measure(label,size) <= available;
+    const largestSize = (label,low,high) => {
+      // Do not assume browser font measurement scales perfectly linearly.
+      for (let size=high;size>=low;size--) if (fits(label,size)) return size;
+      return null;
+    };
+    let label=full, size=largestSize(full,minFont,baseFont);
+    let abbreviated=false;
+    if (size===null) {
+      abbreviated=true;
+      const n=value.toString().length;
+      // Keep the maximum visible significant digits at a readable size.
+      let found=false;
+      for (let digits=Math.min(Math.max(1,n-1),18);digits>=1;digits--) {
+        label=scientific(value,digits);
+        if (fits(label,minFont)) {found=true;break;}
       }
-      size = Math.min(baseFont, Math.max(minFont,Math.floor(size*available/Math.max(1,measure(label,size)))));
+      // Very narrow nonstandard viewports: shrink the shortest label only as a last resort.
+      size=found ? largestSize(label,minFont,baseFont) : largestSize(label,1,minFont-1);
+      if (size===null) size=1;
     }
-    const width = abbreviated ? maxWidth : clamp(Math.ceil(measure(label,size)+pad),Math.min(minWidth,maxWidth),maxWidth);
-    return {label, size, width, abbreviated};
+    const width=abbreviated ? maxWidth :
+      clamp(Math.ceil(measure(label,size)+pad),Math.min(minWidth,maxWidth),maxWidth);
+    return {label,size,width,abbreviated};
   }
 
   class Game {

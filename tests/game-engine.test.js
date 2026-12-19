@@ -21,6 +21,27 @@ for(const width of [280,320,390,620])for(const v of [5n,999999999n,10n**35n+1234
   const f=g.fit(v,false);assert(f.width<=Math.floor(width*.95));assert(f.size>=16);
   if(v>10n**34n)assert(g.player.abbreviated);
 }
+// Narrow mobile widths and deliberately wider digit metrics: every complete
+// label (including scientific notation) must fit within the reserved shell.
+for(const width of [260,280,298,320,354,390,620]){
+  for(const measure of [
+    (label,size)=>label.length*size*.62,
+    (label,size)=>label.length*size*.80,
+    (label,size)=>Array.from(label).reduce((sum,c)=>sum+size*(c===','?.36:c==='…'?1:.71),0)
+  ]){
+    const model=new Game({width,measure});
+    model.resize(width);
+    for(const value of [5n,999999999n,1234567890123456789n,10n**35n+12345n,10n**200n+12345n,10n**1000n]){
+      model.player.value=value;
+      model.layoutPlayer();
+      for(const log of [model.player,model.fit(value,false)]){
+        assert(measure(log.label,log.size)<=log.width-28+1e-8);
+        assert(log.size>=16);
+        assert(!log.label.includes('undefined'));
+      }
+    }
+  }
+}
 // Simulate 6,000 frames while moving randomly; restart on game over.
 for(let i=0;i<6000;i++){if(!g.running)g.reset();if(i%25===0)g.move(i%50===0?-1:1);g.tick(1/60);assert(g.enemies.length<30);assert(g.player.value>=5n);assert(g.player.row>=0&&g.player.row<5);}
 console.log('Gameplay model assertions passed.');
